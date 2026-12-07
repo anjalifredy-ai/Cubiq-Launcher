@@ -26,6 +26,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -158,73 +162,91 @@ fun DownloadScreen(
         currentKey = backScreenViewModel.mainScreen.currentKey,
         useClassEquality = true
     ) { _ ->
+        val account by com.movtery.zalithlauncher.game.account.AccountsManager.currentAccountFlow
+            .collectAsStateWithLifecycle()
+        val currentVersion by com.movtery.zalithlauncher.game.version.installed.VersionsManager.currentVersion
+            .collectAsStateWithLifecycle()
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(androidx.compose.ui.graphics.Color(0xFF141414))
+                .background(Brush.verticalGradient(listOf(OcBg, Color(0xFF0E1426))))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
-            // Top Bar with Back Button and Hub Title
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.ui.graphics.Color(0xFF1E1E20))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                com.movtery.zalithlauncher.ui.components.MinecraftButton(
-                    onClick = {
+            OcTopBar(
+                tab = OcTab.BROWSE,
+                onTab = { t ->
+                    if (t != OcTab.BROWSE) {
+                        OneClientNav.tab = t
                         backScreenViewModel.mainScreen.navigateTo(NormalNavKey.LauncherMain)
-                    },
-                    style = com.movtery.zalithlauncher.ui.components.MinecraftButtonStyle.STONE,
-                    text = "< BACK",
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .width(76.dp)
-                        .height(32.dp)
-                )
-
-                Text(
-                    text = "DOWNLOAD HUB",
-                    color = androidx.compose.ui.graphics.Color.White,
-                    fontFamily = com.movtery.zalithlauncher.ui.theme.MinecraftFontFamily,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-
-                Spacer(modifier = Modifier.width(76.dp))
-            }
-
-            // Top Horizontal Tabs Menu (clean, responsive, portrait-friendly)
-            HorizontalTabMenu(
-                backStack = key.backStack,
-                backScreenViewModel = backScreenViewModel
+                    }
+                },
+                username = account?.username ?: "Player",
+                onSettings = {
+                    backScreenViewModel.mainScreen.removeAndNavigateTo(
+                        removes = backScreenViewModel.clearBeforeNavKeys,
+                        screenKey = backScreenViewModel.settingsScreen
+                    )
+                },
+                onAccount = { backScreenViewModel.mainScreen.navigateTo(NormalNavKey.AccountManager()) }
             )
 
-            // Content Area
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .padding(horizontal = 28.dp)
             ) {
-                NavigationUI(
-                    key = key,
-                    backScreenViewModel = backScreenViewModel,
-                    eventViewModel = eventViewModel,
-                    modpackImportViewModel = modpackImportViewModel,
-                    submitError = submitError,
-                    modifier = Modifier.fillMaxSize()
+                Text(
+                    text = "\u2190 Back to Home",
+                    color = OcText,
+                    fontSize = 14.sp,
+                    modifier = Modifier.clickable {
+                        OneClientNav.tab = OcTab.HOME
+                        backScreenViewModel.mainScreen.navigateTo(NormalNavKey.LauncherMain)
+                    }
                 )
-            }
-
-            // Always show Minecraft PC Bottom Navigation Bar
-            com.movtery.zalithlauncher.ui.components.MinecraftPCBottomNavBar(
-                selectedItem = 2,
-                onItemSelected = { index ->
-                    com.movtery.zalithlauncher.ui.screens.content.LauncherNavState.selectedBottomNav = index
-                    backScreenViewModel.mainScreen.navigateTo(NormalNavKey.LauncherMain)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text("Browse", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                    Text("for", color = OcMuted, fontSize = 16.sp)
+                    Box(
+                        Modifier.clip(RoundedCornerShape(10.dp)).background(OcPanel.copy(alpha = 0.8f))
+                            .border(BorderStroke(1.dp, OcPanelStroke), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            currentVersion?.getVersionName() ?: "No version",
+                            color = OcText, fontSize = 15.sp, maxLines = 1
+                        )
+                    }
                 }
-            )
+
+                HorizontalTabMenu(
+                    backStack = key.backStack,
+                    backScreenViewModel = backScreenViewModel
+                )
+                Spacer(Modifier.height(10.dp))
+
+                // Content Area
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    NavigationUI(
+                        key = key,
+                        backScreenViewModel = backScreenViewModel,
+                        eventViewModel = eventViewModel,
+                        modpackImportViewModel = modpackImportViewModel,
+                        submitError = submitError,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
     }
 }
@@ -246,86 +268,28 @@ private fun HorizontalTabMenu(
     )
 
     androidx.compose.foundation.lazy.LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Color(0xFF18181A))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(downloadsList) { item ->
             val isSelected = backScreenViewModel.downloadScreen.currentKey == item.key
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-
-            val outerBorder = if (isSelected) Color(0xFF1B4E12) else Color(0xFF38383C)
-            val topHighlight = if (isSelected) {
-                if (isPressed) Color(0xFF194411) else Color(0xFF5AC636)
-            } else {
-                if (isPressed) Color(0xFF1E1E22) else Color(0xFF3E3E44)
-            }
-            val bottomShadow = if (isSelected) {
-                if (isPressed) Color(0xFF5AC636) else Color(0xFF194411)
-            } else {
-                if (isPressed) Color(0xFF3E3E44) else Color(0xFF141416)
-            }
-            val bgGradient = if (isSelected) {
-                if (isPressed) listOf(Color(0xFF286D19), Color(0xFF205814))
-                else listOf(Color(0xFF388E23), Color(0xFF2C741B))
-            } else {
-                if (isPressed) listOf(Color(0xFF1A1A1E), Color(0xFF161618))
-                else listOf(Color(0xFF2A2A2E), Color(0xFF202024))
-            }
-
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(0, if (isPressed) 2 else 0) }
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSelected) OcAccent else OcPanel.copy(alpha = 0.8f))
                     .border(
-                        BorderStroke(1.dp, outerBorder),
-                        RoundedCornerShape(4.dp)
+                        BorderStroke(1.dp, if (isSelected) OcAccent else OcPanelStroke),
+                        RoundedCornerShape(50)
                     )
-                    .background(Brush.verticalGradient(bgGradient))
-                    .drawWithContent {
-                        drawContent()
-                        val highlightThick = 2.dp.toPx()
-                        val shadowThick = 2.5.dp.toPx()
-                        // Top highlight
-                        drawRect(
-                            color = topHighlight,
-                            topLeft = Offset(0.5f, 0.5f),
-                            size = Size(size.width - 1f, highlightThick)
-                        )
-                        // Bottom shadow
-                        drawRect(
-                            color = bottomShadow,
-                            topLeft = Offset(0.5f, size.height - shadowThick),
-                            size = Size(size.width - 1f, shadowThick)
-                        )
-                    }
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = {
-                            com.movtery.zalithlauncher.ui.sound.MinecraftSoundHelper.playClickSound()
-                            backStack.navigateOnce(item.key)
-                        }
-                    )
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .clickable { backStack.navigateOnce(item.key) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(item.textRes),
-                    color = if (isSelected) Color.White else Color(0xFFCCCCCC),
-                    fontFamily = com.movtery.zalithlauncher.ui.theme.MinecraftFontFamily,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    style = TextStyle(
-                        shadow = Shadow(
-                            color = if (isSelected) Color(0xFF0F2B0A) else Color.Black,
-                            offset = Offset(1.5f, 1.5f),
-                            blurRadius = 0f
-                        )
-                    )
+                    color = if (isSelected) Color.White else OcText,
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                 )
             }
         }

@@ -19,6 +19,12 @@
 package com.movtery.zalithlauncher.ui.screens.content.download.assets.search
 
 import androidx.compose.foundation.BorderStroke
+import com.movtery.zalithlauncher.ui.screens.content.download.assets.elements.OcResultGrid
+import com.movtery.zalithlauncher.ui.screens.content.OcText
+import com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke
+import com.movtery.zalithlauncher.ui.screens.content.OcPanel
+import com.movtery.zalithlauncher.ui.screens.content.OcMuted
+import com.movtery.zalithlauncher.ui.screens.content.OcAccent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -331,395 +337,277 @@ fun SearchAssetsScreen(
         Triple(parentScreenKey, parentCurrentKey, false),
         Triple(screenKey, currentKey, false)
     ) { isVisible ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF141414))
-        ) {
-            val searchedVersions by viewModel.searchedVersions.collectAsStateWithLifecycle()
+        val currentGameVersion = com.movtery.zalithlauncher.game.version.installed.VersionsManager
+            .currentVersion.collectAsStateWithLifecycle().value
+            ?.getVersionInfo()?.minecraftVersion.orEmpty()
 
-            // TOP SEARCH & FILTER BAR (PORTRAIT FRIENDLY IN MINECRAFT STYLE)
+        Row(modifier = Modifier.fillMaxSize()) {
+            // ---- Left: categories
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF1E1E20))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .width(190.dp)
+                    .fillMaxHeight()
+                    .padding(end = 14.dp)
             ) {
-                // 1. Search Box & Search Button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0xFF262628))
-                            .border(BorderStroke(1.dp, Color(0xFF383838)), RoundedCornerShape(3.dp))
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search),
-                                contentDescription = "Search",
-                                tint = Color(0xFF888888),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            BasicTextField(
-                                value = viewModel.searchFilter.searchName,
-                                onValueChange = { viewModel.updateNameFilter(it) },
-                                textStyle = TextStyle(
-                                    color = Color.White,
-                                    fontFamily = MinecraftFontFamily,
-                                    fontSize = 12.sp
-                                ),
-                                cursorBrush = SolidColor(Color(0xFF55FF55)),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { viewModel.resetSearch() }),
-                                modifier = Modifier.weight(1f),
-                                decorationBox = { innerTextField ->
-                                    if (viewModel.searchFilter.searchName.isEmpty()) {
-                                        Text(
-                                            text = "Search mods / packs...",
-                                            color = Color(0xFF666666),
-                                            fontFamily = MinecraftFontFamily,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            )
-                            if (viewModel.searchFilter.searchName.isNotEmpty()) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_close),
-                                    contentDescription = "Clear",
-                                    tint = Color(0xFFAAAAAA),
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable {
-                                            viewModel.updateNameFilter("")
-                                            viewModel.resetSearch()
-                                        }
-                                )
-                            }
-                        }
-                    }
-
-                    MinecraftButton(
-                        onClick = { viewModel.resetSearch() },
-                        style = MinecraftButtonStyle.GREEN,
-                        text = "SEARCH",
-                        fontSize = 10.5.sp,
-                        modifier = Modifier
-                            .width(76.dp)
-                            .height(36.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // 2. Platform Selector: Modrinth vs CurseForge (if enabled)
-                if (enablePlatform) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Platform.entries.forEach { p ->
-                            val isSelected = viewModel.searchPlatform == p
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(28.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (isSelected) Color(0xFF3C8527) else Color(0xFF262628))
-                                    .border(
-                                        BorderStroke(1.dp, if (isSelected) Color(0xFF55FF55) else Color(0xFF383838)),
-                                        RoundedCornerShape(2.dp)
-                                    )
-                                    .clickable {
-                                        if (viewModel.searchPlatform != p) {
-                                            viewModel.searchPlatform = p
-                                            viewModel.researchWithFilter(
-                                                viewModel.searchFilter.copy(categories = emptyList(), modloader = null)
-                                            )
-                                            onPlatformChange(p)
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = p.displayName.uppercase(),
-                                    color = Color.White,
-                                    fontFamily = MinecraftFontFamily,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 10.5.sp
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-
-                // 3. Horizontal Filter Chips (Version, Loader, Sort)
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Version Filter Chip
-                    item {
-                        var showVerDialog by remember { mutableStateOf(false) }
-                        val curVer = viewModel.searchFilter.gameVersion.ifBlank { "All Versions" }
-                        Box(
+                Text(
+                    "CATEGORIES",
+                    color = OcMuted, fontSize = 12.sp, letterSpacing = 1.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                    items(categories) { cat ->
+                        val selected = viewModel.searchFilter.categories.contains(cat)
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(cat.getDisplayName()),
+                            color = if (selected) OcText else OcMuted,
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(if (viewModel.searchFilter.gameVersion.isNotBlank()) Color(0xFF2A3D24) else Color(0xFF262628))
-                                .border(
-                                    BorderStroke(1.dp, if (viewModel.searchFilter.gameVersion.isNotBlank()) Color(0xFF55FF55) else Color(0xFF383838)),
-                                    RoundedCornerShape(2.dp)
-                                )
-                                .clickable { showVerDialog = true }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Ver: $curVer",
-                                color = if (viewModel.searchFilter.gameVersion.isNotBlank()) Color(0xFF55FF55) else Color(0xFFCCCCCC),
-                                fontFamily = MinecraftFontFamily,
-                                fontSize = 10.sp
-                            )
-                        }
-
-                        if (showVerDialog) {
-                            var verInput by remember { mutableStateOf(viewModel.searchFilter.gameVersion) }
-                            androidx.compose.material3.AlertDialog(
-                                onDismissRequest = { showVerDialog = false },
-                                containerColor = Color(0xFF1E1E20),
-                                title = {
-                                    Text(
-                                        text = "FILTER BY VERSION",
-                                        color = Color.White,
-                                        fontFamily = MinecraftFontFamily,
-                                        fontSize = 14.sp
-                                    )
-                                },
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        androidx.compose.material3.OutlinedTextField(
-                                            value = verInput,
-                                            onValueChange = { verInput = it },
-                                            placeholder = { Text("e.g. 1.21.4, 1.20.1", color = Color(0xFF666666)) },
-                                            singleLine = true,
-                                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = Color(0xFF55FF55),
-                                                unfocusedBorderColor = Color(0xFF383838),
-                                                focusedTextColor = Color.White,
-                                                unfocusedTextColor = Color.White
-                                            )
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) OcAccent.copy(alpha = 0.25f) else Color.Transparent)
+                                .clickable {
+                                    viewModel.researchWithFilter(
+                                        viewModel.searchFilter.copy(
+                                            categories = if (selected) emptyList() else listOf(cat)
                                         )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            listOf("1.21.4", "1.20.1", "1.19.2", "1.16.5").forEach { v ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(2.dp))
-                                                        .background(Color(0xFF28282A))
-                                                        .clickable {
-                                                            verInput = v
-                                                        }
-                                                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                                                ) {
-                                                    Text(v, color = Color.White, fontFamily = MinecraftFontFamily, fontSize = 9.sp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                confirmButton = {
-                                    MinecraftButton(
-                                        onClick = {
-                                            viewModel.updateVersionFilter(verInput.trim())
-                                            viewModel.resetSearch()
-                                            showVerDialog = false
-                                        },
-                                        style = MinecraftButtonStyle.GREEN,
-                                        text = "APPLY",
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.width(76.dp).height(32.dp)
-                                    )
-                                },
-                                dismissButton = {
-                                    MinecraftButton(
-                                        onClick = {
-                                            viewModel.updateVersionFilter("")
-                                            viewModel.resetSearch()
-                                            showVerDialog = false
-                                        },
-                                        style = MinecraftButtonStyle.STONE,
-                                        text = "CLEAR",
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.width(76.dp).height(32.dp)
                                     )
                                 }
-                            )
-                        }
-                    }
-
-                    // ModLoader Filter Chip (if enabled)
-                    if (enableModLoader && modloaders.isNotEmpty()) {
-                        item {
-                            var showLoaderMenu by remember { mutableStateOf(false) }
-                            val currentLoaderName = viewModel.searchFilter.modloader?.getDisplayName() ?: "All Loaders"
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (viewModel.searchFilter.modloader != null) Color(0xFF2A3D24) else Color(0xFF262628))
-                                    .border(
-                                        BorderStroke(1.dp, if (viewModel.searchFilter.modloader != null) Color(0xFF55FF55) else Color(0xFF383838)),
-                                        RoundedCornerShape(2.dp)
-                                    )
-                                    .clickable { showLoaderMenu = true }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Loader: $currentLoaderName",
-                                    color = if (viewModel.searchFilter.modloader != null) Color(0xFF55FF55) else Color(0xFFCCCCCC),
-                                    fontFamily = MinecraftFontFamily,
-                                    fontSize = 10.sp
-                                )
-
-                                androidx.compose.material3.DropdownMenu(
-                                    expanded = showLoaderMenu,
-                                    onDismissRequest = { showLoaderMenu = false },
-                                    modifier = Modifier.background(Color(0xFF1E1E20))
-                                ) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("All Loaders", color = Color.White, fontFamily = MinecraftFontFamily, fontSize = 11.sp) },
-                                        onClick = {
-                                            viewModel.researchWithFilter(viewModel.searchFilter.copy(modloader = null))
-                                            showLoaderMenu = false
-                                        }
-                                    )
-                                    modloaders.forEach { loader ->
-                                        androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(loader.getDisplayName(), color = Color.White, fontFamily = MinecraftFontFamily, fontSize = 11.sp) },
-                                            onClick = {
-                                                viewModel.researchWithFilter(viewModel.searchFilter.copy(modloader = loader))
-                                                showLoaderMenu = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Sort Field Chip
-                    item {
-                        var showSortMenu by remember { mutableStateOf(false) }
-                        val currentSortName = viewModel.searchFilter.sortField.name
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0xFF262628))
-                                .border(BorderStroke(1.dp, Color(0xFF383838)), RoundedCornerShape(2.dp))
-                                .clickable { showSortMenu = true }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Sort: $currentSortName",
-                                color = Color(0xFFCCCCCC),
-                                fontFamily = MinecraftFontFamily,
-                                fontSize = 10.sp
-                            )
-
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                                modifier = Modifier.background(Color(0xFF1E1E20))
-                            ) {
-                                PlatformSortField.entries.forEach { sf ->
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(sf.name, color = Color.White, fontFamily = MinecraftFontFamily, fontSize = 11.sp) },
-                                        onClick = {
-                                            viewModel.researchWithFilter(viewModel.searchFilter.copy(sortField = sf))
-                                            showSortMenu = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
 
-            // 4. Result List taking full screen width in portrait!
-            ResultListLayout(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                classes = platformClasses,
-                searchState = viewModel.searchResult,
-                onReload = {
-                    viewModel.search()
-                },
-                swapToDownload = swapToDownload,
-                installedInfo = installedInfo,
-                onPreviousPage = { pageNumber ->
-                    previousPage(
-                        pageNumber = pageNumber,
-                        pages = viewModel.pages,
-                        index = viewModel.searchFilter.index,
-                        limit = viewModel.searchFilter.limit,
-                        onSuccess = { previousPage ->
-                            viewModel.searchResult = SearchAssetsState.Success(previousPage)
-                        },
-                        onSearch = { newIndex ->
-                            viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
-                            viewModel.search()
+            // ---- Right: toolbar + results
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (enablePlatform) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(OcPanel.copy(alpha = 0.85f))
+                                .border(BorderStroke(1.dp, OcPanelStroke), RoundedCornerShape(12.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Platform.entries.forEach { p ->
+                                val isSelected = viewModel.searchPlatform == p
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (isSelected) OcAccent.copy(alpha = 0.3f) else Color.Transparent)
+                                        .clickable {
+                                            if (viewModel.searchPlatform != p) {
+                                                viewModel.searchPlatform = p
+                                                viewModel.researchWithFilter(
+                                                    viewModel.searchFilter.copy(categories = emptyList(), modloader = null)
+                                                )
+                                                onPlatformChange(p)
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = p.displayName,
+                                        color = if (isSelected) OcText else OcMuted,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                }
+                            }
                         }
-                    )
-                },
-                onNextPage = { pageNumber, isLastPage ->
-                    nextPage(
-                        pageNumber = pageNumber,
-                        isLastPage = isLastPage,
-                        pages = viewModel.pages,
-                        index = viewModel.searchFilter.index,
-                        limit = viewModel.searchFilter.limit,
-                        onSuccess = { nextPage ->
-                            viewModel.searchResult = SearchAssetsState.Success(nextPage)
-                        },
-                        onSearch = { newIndex ->
-                            viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
-                            viewModel.search()
+                    }
+
+                    // Version filter: toggles the version selected in the launcher
+                    val versionOn = viewModel.searchFilter.gameVersion.isNotBlank()
+                    if (currentGameVersion.isNotBlank()) {
+                        OcToolbarChip(
+                            text = if (versionOn) "Version $currentGameVersion" else "All versions",
+                            active = versionOn
+                        ) {
+                            viewModel.updateVersionFilter(if (versionOn) "" else currentGameVersion)
+                            viewModel.resetSearch()
                         }
-                    )
-                },
-                onNavigatePage = { pageNumber ->
-                    navigatePage(
-                        pageNumber = pageNumber,
-                        pages = viewModel.pages,
-                        limit = viewModel.searchFilter.limit,
-                        onSuccess = { nextPage ->
-                            viewModel.searchResult = SearchAssetsState.Success(nextPage)
-                        },
-                        onSearch = { newIndex ->
-                            viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
-                            viewModel.search()
+                    }
+
+                    // Loader filter
+                    if (enableModLoader && modloaders.isNotEmpty()) {
+                        var showLoaderMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OcToolbarChip(
+                                text = viewModel.searchFilter.modloader?.getDisplayName() ?: "All loaders",
+                                active = viewModel.searchFilter.modloader != null
+                            ) { showLoaderMenu = true }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = showLoaderMenu,
+                                onDismissRequest = { showLoaderMenu = false },
+                                modifier = Modifier.background(OcPanel)
+                            ) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("All loaders", color = OcText) },
+                                    onClick = {
+                                        viewModel.researchWithFilter(viewModel.searchFilter.copy(modloader = null))
+                                        showLoaderMenu = false
+                                    }
+                                )
+                                modloaders.forEach { loader ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(loader.getDisplayName(), color = OcText) },
+                                        onClick = {
+                                            viewModel.researchWithFilter(viewModel.searchFilter.copy(modloader = loader))
+                                            showLoaderMenu = false
+                                        }
+                                    )
+                                }
+                            }
                         }
-                    )
+                    }
+
+                    // Sort
+                    var showSortMenu by remember { mutableStateOf(false) }
+                    Box {
+                        OcToolbarChip(
+                            text = "Sort: " + viewModel.searchFilter.sortField.name.lowercase().replace('_', ' '),
+                            active = false
+                        ) { showSortMenu = true }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false },
+                            modifier = Modifier.background(OcPanel)
+                        ) {
+                            PlatformSortField.entries.forEach { sf ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(sf.name.lowercase().replace('_', ' '), color = OcText) },
+                                    onClick = {
+                                        viewModel.researchWithFilter(viewModel.searchFilter.copy(sortField = sf))
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Search field
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(OcPanel.copy(alpha = 0.85f))
+                            .border(BorderStroke(1.dp, OcPanelStroke), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = "Search",
+                            tint = OcMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        BasicTextField(
+                            value = viewModel.searchFilter.searchName,
+                            onValueChange = { viewModel.updateNameFilter(it) },
+                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                            cursorBrush = SolidColor(OcAccent),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { viewModel.resetSearch() }),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { inner ->
+                                if (viewModel.searchFilter.searchName.isEmpty()) {
+                                    Text("Search for content", color = OcMuted, fontSize = 15.sp)
+                                }
+                                inner()
+                            }
+                        )
+                        if (viewModel.searchFilter.searchName.isNotEmpty()) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = "Clear",
+                                tint = OcMuted,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable {
+                                        viewModel.updateNameFilter("")
+                                        viewModel.resetSearch()
+                                    }
+                            )
+                        }
+                    }
                 }
-            )
+
+                OcResultGrid(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    classes = platformClasses,
+                    searchState = viewModel.searchResult,
+                    onReload = { viewModel.search() },
+                    swapToDownload = swapToDownload,
+                    installedInfo = installedInfo,
+                    onPreviousPage = { pageNumber ->
+                        previousPage(
+                            pageNumber = pageNumber,
+                            pages = viewModel.pages,
+                            index = viewModel.searchFilter.index,
+                            limit = viewModel.searchFilter.limit,
+                            onSuccess = { viewModel.searchResult = SearchAssetsState.Success(it) },
+                            onSearch = { newIndex ->
+                                viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
+                                viewModel.search()
+                            }
+                        )
+                    },
+                    onNextPage = { pageNumber, isLastPage ->
+                        nextPage(
+                            pageNumber = pageNumber,
+                            isLastPage = isLastPage,
+                            pages = viewModel.pages,
+                            index = viewModel.searchFilter.index,
+                            limit = viewModel.searchFilter.limit,
+                            onSuccess = { viewModel.searchResult = SearchAssetsState.Success(it) },
+                            onSearch = { newIndex ->
+                                viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
+                                viewModel.search()
+                            }
+                        )
+                    },
+                    onNavigatePage = { pageNumber ->
+                        navigatePage(
+                            pageNumber = pageNumber,
+                            pages = viewModel.pages,
+                            limit = viewModel.searchFilter.limit,
+                            onSuccess = { viewModel.searchResult = SearchAssetsState.Success(it) },
+                            onSearch = { newIndex ->
+                                viewModel.searchFilter = viewModel.searchFilter.copy(index = newIndex)
+                                viewModel.search()
+                            }
+                        )
+                    }
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun OcToolbarChip(text: String, active: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(if (active) OcAccent.copy(alpha = 0.25f) else OcPanel.copy(alpha = 0.85f))
+            .border(BorderStroke(1.dp, if (active) OcAccent else OcPanelStroke), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = if (active) OcText else OcMuted, fontSize = 14.sp, maxLines = 1)
     }
 }

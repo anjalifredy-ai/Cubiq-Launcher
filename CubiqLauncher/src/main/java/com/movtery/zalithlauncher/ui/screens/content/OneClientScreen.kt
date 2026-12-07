@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,14 +66,18 @@ import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.removeAndNavigateTo
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 
-private val OcBg = Color(0xFF0B1020)
-private val OcPanel = Color(0xFF131A2C)
-private val OcPanelStroke = Color(0x33FFFFFF)
-private val OcAccent = Color(0xFF3347FF)
-private val OcText = Color(0xFFE6E9FF)
-private val OcMuted = Color(0xFF8E96B8)
+internal val OcBg = Color(0xFF0B1020)
+internal val OcPanel = Color(0xFF131A2C)
+internal val OcPanelStroke = Color(0x33FFFFFF)
+internal val OcAccent = Color(0xFF3347FF)
+internal val OcText = Color(0xFFE6E9FF)
+internal val OcMuted = Color(0xFF8E96B8)
 
-private enum class OcTab(val label: String) {
+internal object OneClientNav {
+    var tab by mutableStateOf(OcTab.HOME)
+}
+
+internal enum class OcTab(val label: String) {
     HOME("Home"), VERSIONS("Versions"), BROWSE("Browse"), STATS("Stats")
 }
 
@@ -115,7 +118,7 @@ fun OneClientScreen(
         val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
         val current by VersionsManager.currentVersion.collectAsStateWithLifecycle()
         val all by VersionsManager.versions.collectAsStateWithLifecycle()
-        var tab by rememberSaveable { mutableStateOf(OcTab.HOME) }
+        var tab by OneClientNav::tab
         val selected = current ?: all.firstOrNull()
 
         Box(Modifier.fillMaxSize().background(OcBg)) {
@@ -140,7 +143,9 @@ fun OneClientScreen(
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 OcTopBar(
                     tab = tab,
-                    onTab = { tab = it },
+                    onTab = { t ->
+                        if (t == OcTab.BROWSE) backStackViewModel.navigateToDownload() else tab = t
+                    },
                     username = account?.username ?: "Player",
                     onSettings = {
                         backStackViewModel.mainScreen.removeAndNavigateTo(
@@ -168,12 +173,7 @@ fun OneClientScreen(
                             onView = { selected?.let(navigateToVersions) },
                             onBack = { tab = OcTab.HOME }
                         )
-                        OcTab.BROWSE -> OcBrowse(
-                            selected = selected,
-                            onOpen = { target -> backStackViewModel.navigateToDownload(target) },
-                            vm = backStackViewModel,
-                            onBack = { tab = OcTab.HOME }
-                        )
+                        OcTab.BROWSE -> Box(Modifier.fillMaxSize())
                         OcTab.STATS -> OcStats(
                             versions = all.size,
                             username = account?.username ?: "Player",
@@ -188,7 +188,7 @@ fun OneClientScreen(
 }
 
 @Composable
-private fun OcTopBar(
+internal fun OcTopBar(
     tab: OcTab,
     onTab: (OcTab) -> Unit,
     username: String,
@@ -239,7 +239,7 @@ private fun OcTopBar(
 }
 
 @Composable
-private fun OcRoundButton(glyph: String, onClick: () -> Unit) {
+internal fun OcRoundButton(glyph: String, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(OcPanel.copy(alpha = 0.7f))
             .border(BorderStroke(1.dp, OcPanelStroke), CircleShape).clickable(onClick = onClick),
@@ -267,7 +267,7 @@ private fun OcGhostButton(text: String, modifier: Modifier = Modifier, onClick: 
 }
 
 @Composable
-private fun OcChip(text: String) {
+internal fun OcChip(text: String) {
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(Color(0x55FFFFFF).copy(alpha = 0.18f))
             .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -404,50 +404,6 @@ private fun OcVersions(
                         OcGhostButton("View →", Modifier.weight(1f), onView)
                     }
                 }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Browse
-
-@Composable
-private fun OcBrowse(
-    selected: Version?,
-    onOpen: (com.movtery.zalithlauncher.ui.screens.TitledNavKey?) -> Unit,
-    vm: ScreenBackStackViewModel,
-    onBack: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        Text("← Back to Home", color = OcText, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onBack))
-        Text("Browse", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
-        Text(
-            "for ${selected?.getVersionName() ?: "any version"}",
-            color = OcMuted, fontSize = 16.sp
-        )
-        Spacer(Modifier.height(20.dp))
-        val categories = listOf(
-            "Mods" to vm.downloadModScreen,
-            "Modpacks" to vm.downloadModPackScreen,
-            "Resource Packs" to vm.downloadResourcePackScreen,
-            "Shaders" to vm.downloadShadersScreen,
-            "Worlds" to vm.downloadSavesScreen,
-            "Game Versions" to vm.downloadGameScreen,
-        )
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize().padding(bottom = 22.dp)
-        ) {
-            items(categories) { (label, target) ->
-                val shape = RoundedCornerShape(14.dp)
-                Box(
-                    Modifier.height(110.dp).clip(shape).background(OcPanel.copy(alpha = 0.85f))
-                        .border(BorderStroke(1.dp, OcPanelStroke), shape)
-                        .clickable { onOpen(target) },
-                    contentAlignment = Alignment.Center
-                ) { Text(label, color = OcText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
