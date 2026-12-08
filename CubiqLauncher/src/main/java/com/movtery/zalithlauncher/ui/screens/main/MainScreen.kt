@@ -693,14 +693,21 @@ private fun TaskMenu(
                 .clickable(onClick = changeExpandedState),
             contentAlignment = Alignment.Center
         ) {
+            com.movtery.zalithlauncher.ui.screens.content.OcScaled {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.92f)
+                    .fillMaxWidth(0.62f)
                     .clickable(enabled = false) {}
             ) {
-                MinecraftBlockCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = Color(0xFF1E1E20)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                        .background(com.movtery.zalithlauncher.ui.screens.content.OcPanel)
+                        .border(
+                            BorderStroke(1.dp, com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke),
+                            androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -714,11 +721,10 @@ private fun TaskMenu(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "ACTIVE DOWNLOAD TASKS",
+                                text = "Downloading",
                                 color = Color.White,
-                                fontFamily = MinecraftFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                                fontSize = 20.sp
                             )
                             IconButton(
                                 modifier = Modifier.size(28.dp),
@@ -764,20 +770,25 @@ private fun TaskMenu(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // "DOWNLOAD IN BACKGROUND" Button
-                        MinecraftButton(
-                            onClick = {
-                                com.movtery.zalithlauncher.ui.sound.MinecraftSoundHelper.playClickSound()
-                                changeExpandedState()
-                            },
-                            style = MinecraftButtonStyle.GREEN,
-                            text = "DOWNLOAD IN BACKGROUND",
-                            fontSize = 12.sp,
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
-                        )
+                                .height(46.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                .background(com.movtery.zalithlauncher.ui.screens.content.OcAccent)
+                                .clickable { changeExpandedState() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Continue in background",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+                        }
                     }
                 }
+            }
             }
         }
     }
@@ -795,10 +806,13 @@ private fun TaskItem(
 ) {
     Box(
         modifier = modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
-            .background(Color(0xFF141416))
-            .border(BorderStroke(1.dp, Color(0xFF383838)), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
-            .padding(10.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .background(com.movtery.zalithlauncher.ui.screens.content.OcBg)
+            .border(
+                BorderStroke(1.dp, com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke),
+                androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+            )
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -815,11 +829,11 @@ private fun TaskItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "EXECUTING: ",
-                        color = Color(0xFF55FF55),
+                        text = "Now: ",
+                        color = com.movtery.zalithlauncher.ui.screens.content.OcAccent,
                         fontFamily = MinecraftFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 13.sp
                     )
                     if (taskMessage != null) {
                         AndroidStringText(
@@ -827,7 +841,7 @@ private fun TaskItem(
                             style = TextStyle(
                                 color = Color.White,
                                 fontFamily = MinecraftFontFamily,
-                                fontSize = 11.sp
+                                fontSize = 13.sp
                             )
                         )
                     } else if (!executingAction.isNullOrBlank()) {
@@ -835,16 +849,16 @@ private fun TaskItem(
                             text = executingAction,
                             color = Color.White,
                             fontFamily = MinecraftFontFamily,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     } else {
                         Text(
-                            text = "Downloading assets...",
+                            text = "Preparing files\u2026",
                             color = Color(0xFFCCCCCC),
                             fontFamily = MinecraftFontFamily,
-                            fontSize = 11.sp
+                            fontSize = 13.sp
                         )
                     }
                 }
@@ -856,37 +870,37 @@ private fun TaskItem(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "TOTAL PROGRESS",
+                            text = "Overall",
                             color = Color(0xFFAAAAAA),
                             fontFamily = MinecraftFontFamily,
-                            fontSize = 9.5.sp
+                            fontSize = 12.sp
                         )
                         Text(
                             text = if (taskProgress >= 0f) "${(taskProgress * 100).toInt()}%" else "Working...",
-                            color = Color(0xFF55FF55),
+                            color = com.movtery.zalithlauncher.ui.screens.content.OcAccent,
                             fontFamily = MinecraftFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp
+                            fontSize = 12.sp
                         )
                     }
                     if (taskProgress < 0f) {
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
-                            color = Color(0xFF55FF55),
-                            trackColor = Color(0xFF242426)
+                                .height(6.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                            color = com.movtery.zalithlauncher.ui.screens.content.OcAccent,
+                            trackColor = Color(0xFF1E2640)
                         )
                     } else {
                         LinearProgressIndicator(
                             progress = { taskProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
-                            color = Color(0xFF55FF55),
-                            trackColor = Color(0xFF242426)
+                                .height(6.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                            color = com.movtery.zalithlauncher.ui.screens.content.OcAccent,
+                            trackColor = Color(0xFF1E2640)
                         )
                     }
                 }
@@ -898,20 +912,20 @@ private fun TaskItem(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "CURRENT FILE PROGRESS",
+                            text = "Current file",
                             color = Color(0xFFAAAAAA),
                             fontFamily = MinecraftFontFamily,
-                            fontSize = 9.5.sp
+                            fontSize = 12.sp
                         )
                         val subPct = if (currentFileProgress >= 0f) "${(currentFileProgress * 100).toInt()}%"
                         else if (taskProgress >= 0f) "${((taskProgress * 1000) % 100).toInt()}%"
                         else "Downloading..."
                         Text(
                             text = subPct,
-                            color = Color(0xFF38BAFF),
+                            color = Color(0xFF6FA8FF),
                             fontFamily = MinecraftFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp
+                            fontSize = 12.sp
                         )
                     }
                     val currentVal = if (currentFileProgress >= 0f) currentFileProgress
@@ -922,20 +936,20 @@ private fun TaskItem(
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
-                            color = Color(0xFF38BAFF),
-                            trackColor = Color(0xFF242426)
+                                .height(6.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                            color = Color(0xFF6FA8FF),
+                            trackColor = Color(0xFF1E2640)
                         )
                     } else {
                         LinearProgressIndicator(
                             progress = { currentVal },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
-                            color = Color(0xFF38BAFF),
-                            trackColor = Color(0xFF242426)
+                                .height(6.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                            color = Color(0xFF6FA8FF),
+                            trackColor = Color(0xFF1E2640)
                         )
                     }
                 }
@@ -947,7 +961,7 @@ private fun TaskItem(
                         text = "Speed: $speedText",
                         color = Color(0xFF888888),
                         fontFamily = MinecraftFontFamily,
-                        fontSize = 9.5.sp
+                        fontSize = 12.sp
                     )
                 }
             }

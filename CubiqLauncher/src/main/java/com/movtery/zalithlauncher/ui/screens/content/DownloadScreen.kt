@@ -28,7 +28,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,11 +167,12 @@ fun DownloadScreen(
         val currentVersion by com.movtery.zalithlauncher.game.version.installed.VersionsManager.currentVersion
             .collectAsStateWithLifecycle()
 
+        OcScaled {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(OcBg, Color(0xFF0E1426))))
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(WindowInsets.displayCutout)
         ) {
             OcTopBar(
                 tab = OcTab.BROWSE,
@@ -247,6 +248,7 @@ fun DownloadScreen(
                     )
                 }
             }
+        }
         }
     }
 }

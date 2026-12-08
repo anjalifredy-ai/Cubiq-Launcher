@@ -4,7 +4,7 @@
  *
  * Banners: drop images into res/drawable named banner_<mc version with underscores>
  * (e.g. banner_26_2.jpg, banner_1_21_11.jpg, banner_1_21.jpg). The exact version is tried first,
- * then major.minor, then the older built-in artwork.
+ * then major.minor, then banner_default, then the older built-in artwork.
  */
 
 package com.movtery.zalithlauncher.ui.screens.content
@@ -22,12 +22,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,9 +40,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,19 +54,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
+import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersions
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
-import com.movtery.zalithlauncher.ui.screens.navigateTo
-import com.movtery.zalithlauncher.ui.screens.removeAndNavigateTo
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 
 internal val OcBg = Color(0xFF0B1020)
@@ -73,6 +79,17 @@ internal val OcAccent = Color(0xFF3347FF)
 internal val OcText = Color(0xFFE6E9FF)
 internal val OcMuted = Color(0xFF8E96B8)
 
+/** The design is drawn for a desktop-sized window; a phone in landscape is much shorter, so scale it down. */
+private const val OC_SCALE = 0.72f
+
+@Composable
+internal fun OcScaled(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density * OC_SCALE, d.fontScale)) {
+        content()
+    }
+}
+
 internal object OneClientNav {
     var tab by mutableStateOf(OcTab.HOME)
 }
@@ -81,21 +98,36 @@ internal enum class OcTab(val label: String) {
     HOME("Home"), VERSIONS("Versions"), BROWSE("Browse"), STATS("Stats")
 }
 
-/** Resolves the banner for a version, preferring user supplied banner_* drawables. */
+/** One card: either an installed version, or a Minecraft release that can be downloaded. */
+private data class OcEntry(val mc: String, val installed: Version?) {
+    val key: String get() = "$mc|${installed?.getVersionName().orEmpty()}"
+}
+
+private fun heroFallback(mc: String): Int = when {
+    mc.startsWith("26") -> R.drawable.img_hero_26_3
+    mc.contains("1.21") -> R.drawable.img_mc_hero_1_21
+    mc.contains("1.20") -> R.drawable.img_mc_hero_1_20
+    mc.contains("1.19") -> R.drawable.img_mc_hero_1_19
+    mc.contains("1.18") || mc.contains("1.17") -> R.drawable.img_mc_hero_1_18
+    mc.contains("1.16") -> R.drawable.img_mc_hero_1_16
+    mc.contains("1.15") || mc.contains("1.14") -> R.drawable.img_mc_hero_1_14
+    mc.contains("1.13") -> R.drawable.img_mc_hero_1_13
+    else -> R.drawable.img_mc_hero_latest
+}
+
+/** Resolves the banner for a Minecraft version, preferring user supplied banner_* drawables. */
 @Composable
-private fun bannerFor(version: Version?): Int {
+private fun bannerFor(mc: String): Int {
     val ctx = LocalContext.current
-    return remember(version?.getVersionName()) {
-        val mc = version?.getVersionInfo()?.minecraftVersion ?: version?.getVersionName().orEmpty()
+    return remember(mc) {
         val full = mc.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
         val majorMinor = full.split("_").take(2).joinToString("_")
-        val names = listOf("banner_$full", "banner_$majorMinor", "banner_default")
         var id = 0
-        for (n in names) {
+        for (n in listOf("banner_$full", "banner_$majorMinor", "banner_default")) {
             id = ctx.resources.getIdentifier(n, "drawable", ctx.packageName)
             if (id != 0) break
         }
-        if (id != 0) id else getHeroArtForVersion(version)
+        if (id != 0) id else heroFallback(mc)
     }
 }
 
@@ -118,68 +150,102 @@ fun OneClientScreen(
         val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
         val current by VersionsManager.currentVersion.collectAsStateWithLifecycle()
         val all by VersionsManager.versions.collectAsStateWithLifecycle()
+        val available by MinecraftVersions.allVersions.collectAsStateWithLifecycle()
         var tab by OneClientNav::tab
-        val selected = current ?: all.firstOrNull()
+        var picked by rememberSaveable { mutableStateOf<String?>(null) }
 
-        Box(Modifier.fillMaxSize().background(OcBg)) {
-            Crossfade(targetState = bannerFor(selected), label = "banner") { res ->
-                Image(
-                    painter = painterResource(res),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            // Scrim: heavier on Versions/Browse/Stats so panels stay readable.
-            val scrim = if (tab == OcTab.HOME) 0.30f else 0.78f
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        listOf(OcBg.copy(alpha = scrim + 0.1f), OcBg.copy(alpha = scrim), OcBg.copy(alpha = if (tab == OcTab.HOME) 0.85f else 0.95f))
+        LaunchedEffect(Unit) { runCatching { MinecraftVersions.refreshVersions(force = false) } }
+
+        val entries = remember(all, available) {
+            val installed = all.map { OcEntry(it.mcName(), it) }
+            val have = installed.map { it.mc }.toSet()
+            val extra = available
+                .filter { it.type == MinecraftVersion.Type.Release }
+                .map { it.version.id }
+                .filter { it !in have }
+                .take(12)
+                .map { OcEntry(it, null) }
+            installed + extra
+        }
+        val selected: OcEntry? = entries.firstOrNull { it.key == picked }
+            ?: entries.firstOrNull { it.installed != null && it.installed.getVersionName() == current?.getVersionName() }
+            ?: entries.firstOrNull()
+
+        val pick: (OcEntry) -> Unit = { e ->
+            picked = e.key
+            e.installed?.let { VersionsManager.saveVersion(it) }
+        }
+        val primary: () -> Unit = {
+            val inst = selected?.installed
+            if (inst != null) onLaunchGame(inst)
+            else backStackViewModel.navigateToDownload(backStackViewModel.downloadGameScreen)
+        }
+
+        OcScaled {
+            Box(Modifier.fillMaxSize().background(OcBg)) {
+                Crossfade(targetState = bannerFor(selected?.mc ?: ""), label = "banner") { res ->
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                val home = tab == OcTab.HOME
+                val scrim = if (home) 0.25f else 0.80f
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                OcBg.copy(alpha = scrim + 0.15f),
+                                OcBg.copy(alpha = scrim),
+                                OcBg.copy(alpha = if (home) 0.88f else 0.96f)
+                            )
+                        )
                     )
                 )
-            )
 
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                OcTopBar(
-                    tab = tab,
-                    onTab = { t ->
-                        if (t == OcTab.BROWSE) backStackViewModel.navigateToDownload() else tab = t
-                    },
-                    username = account?.username ?: "Player",
-                    onSettings = {
-                        backStackViewModel.mainScreen.removeAndNavigateTo(
-                            removes = backStackViewModel.clearBeforeNavKeys,
-                            screenKey = backStackViewModel.settingsScreen
-                        )
-                    },
-                    onAccount = { backStackViewModel.mainScreen.navigateTo(NormalNavKey.AccountManager()) }
-                )
-                Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 28.dp)) {
-                    when (tab) {
-                        OcTab.HOME -> OcHome(
-                            selected = selected,
-                            all = all,
-                            onPick = { VersionsManager.saveVersion(it) },
-                            onLaunch = { onLaunchGame(selected) },
-                            onTune = { selected?.let(navigateToVersions) },
-                            onGrid = { tab = OcTab.VERSIONS }
-                        )
-                        OcTab.VERSIONS -> OcVersions(
-                            selected = selected,
-                            all = all,
-                            onPick = { VersionsManager.saveVersion(it) },
-                            onLaunch = { onLaunchGame(selected) },
-                            onView = { selected?.let(navigateToVersions) },
-                            onBack = { tab = OcTab.HOME }
-                        )
-                        OcTab.BROWSE -> Box(Modifier.fillMaxSize())
-                        OcTab.STATS -> OcStats(
-                            versions = all.size,
-                            username = account?.username ?: "Player",
-                            current = selected,
-                            onBack = { tab = OcTab.HOME }
-                        )
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+                    OcTopBar(
+                        tab = tab,
+                        onTab = { t ->
+                            if (t == OcTab.BROWSE) backStackViewModel.navigateToDownload() else tab = t
+                        },
+                        username = account?.username ?: "Player",
+                        onSettings = {
+                            backStackViewModel.mainScreen.removeAndNavigateTo(
+                                removes = backStackViewModel.clearBeforeNavKeys,
+                                screenKey = backStackViewModel.settingsScreen
+                            )
+                        },
+                        onAccount = { backStackViewModel.mainScreen.navigateTo(NormalNavKey.AccountManager()) }
+                    )
+                    Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 28.dp)) {
+                        when (tab) {
+                            OcTab.HOME -> OcHome(
+                                selected = selected,
+                                entries = entries,
+                                onPick = pick,
+                                onPrimary = primary,
+                                onTune = { selected?.installed?.let(navigateToVersions) },
+                                onGrid = { tab = OcTab.VERSIONS }
+                            )
+                            OcTab.VERSIONS -> OcVersions(
+                                selected = selected,
+                                entries = entries,
+                                onPick = pick,
+                                onPrimary = primary,
+                                onView = { selected?.installed?.let(navigateToVersions) },
+                                onBack = { tab = OcTab.HOME }
+                            )
+                            OcTab.BROWSE -> Box(Modifier.fillMaxSize())
+                            OcTab.STATS -> OcStats(
+                                versions = all.size,
+                                username = account?.username ?: "Player",
+                                current = current,
+                                onBack = { tab = OcTab.HOME }
+                            )
+                        }
                     }
                 }
             }
@@ -269,24 +335,26 @@ private fun OcGhostButton(text: String, modifier: Modifier = Modifier, onClick: 
 @Composable
 internal fun OcChip(text: String) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(Color(0x55FFFFFF).copy(alpha = 0.18f))
+        Modifier.clip(RoundedCornerShape(50)).background(Color(0x2EFFFFFF))
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) { Text(text, color = OcText, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
 }
 
 @Composable
-private fun OcVersionCard(version: Version, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OcVersionCard(entry: OcEntry, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier.aspectRatio(1.9f).clip(shape)
             .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) OcAccent else OcPanelStroke), shape)
             .clickable(onClick = onClick)
     ) {
-        Image(painterResource(bannerFor(version)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Image(painterResource(bannerFor(entry.mc)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
-        Box(Modifier.padding(10.dp).align(Alignment.TopStart)) { OcChip(version.loaderName()) }
+        Box(Modifier.padding(10.dp).align(Alignment.TopStart)) {
+            OcChip(entry.installed?.loaderName() ?: "Download")
+        }
         Text(
-            version.mcName(),
+            entry.mc,
             color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
@@ -294,57 +362,47 @@ private fun OcVersionCard(version: Version, selected: Boolean, modifier: Modifie
     }
 }
 
-@Composable
-private fun OcEmpty(text: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text, color = OcMuted, fontSize = 16.sp)
-    }
-}
-
 // ---------------------------------------------------------------- Home
 
 @Composable
 private fun OcHome(
-    selected: Version?,
-    all: List<Version>,
-    onPick: (Version) -> Unit,
-    onLaunch: () -> Unit,
+    selected: OcEntry?,
+    entries: List<OcEntry>,
+    onPick: (OcEntry) -> Unit,
+    onPrimary: () -> Unit,
     onTune: () -> Unit,
     onGrid: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
         Text(
-            selected?.mcName()?.let { "$it ${selected.loaderName()}" } ?: "No version installed",
+            selected?.let { e -> e.mc + (e.installed?.let { " " + it.loaderName() } ?: "") } ?: "Loading versions…",
             color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Black, maxLines = 1
         )
         Text(
-            selected?.getVersionName() ?: "Open Versions to install one",
+            selected?.installed?.getVersionName() ?: "Not installed yet",
             color = OcMuted, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp)
         )
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OcPrimaryButton("Launch", onClick = onLaunch)
-            if (selected != null) OcRoundButton("☰", onTune)
+            OcPrimaryButton(if (selected?.installed != null) "Launch" else "Install", onClick = onPrimary)
+            if (selected?.installed != null) OcRoundButton("☰", onTune)
         }
         Spacer(Modifier.height(22.dp))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)
         ) {
-            items(all.take(6), key = { it.getVersionName() }) { v ->
-                OcVersionCard(
-                    v, selected?.getVersionName() == v.getVersionName(),
-                    Modifier.width(250.dp)
-                ) { onPick(v) }
+            items(entries.take(10), key = { it.key }) { e ->
+                OcVersionCard(e, selected?.key == e.key, Modifier.width(240.dp)) { onPick(e) }
             }
             item {
                 Box(
-                    Modifier.width(70.dp).fillMaxHeight().aspectRatio(0.45f)
+                    Modifier.width(60.dp).height(126.dp)
                         .clip(RoundedCornerShape(14.dp)).background(OcPanel.copy(alpha = 0.7f))
                         .border(BorderStroke(1.dp, OcPanelStroke), RoundedCornerShape(14.dp))
                         .clickable(onClick = onGrid),
                     contentAlignment = Alignment.Center
-                ) { Text("▓", color = OcText, fontSize = 26.sp) }
+                ) { Text("▓", color = OcText, fontSize = 24.sp) }
             }
         }
     }
@@ -354,21 +412,17 @@ private fun OcHome(
 
 @Composable
 private fun OcVersions(
-    selected: Version?,
-    all: List<Version>,
-    onPick: (Version) -> Unit,
-    onLaunch: () -> Unit,
+    selected: OcEntry?,
+    entries: List<OcEntry>,
+    onPick: (OcEntry) -> Unit,
+    onPrimary: () -> Unit,
     onView: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Text("← Back to Home", color = OcText, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onBack))
-        Text("Versions", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
-        Spacer(Modifier.height(10.dp))
-        if (all.isEmpty()) {
-            OcEmpty("No versions installed yet. Use Browse to download one.")
-            return
-        }
+        Text("Versions", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxSize().padding(bottom = 22.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -376,8 +430,8 @@ private fun OcVersions(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.weight(2f).fillMaxHeight()
             ) {
-                items(all, key = { it.getVersionName() }) { v ->
-                    OcVersionCard(v, selected?.getVersionName() == v.getVersionName()) { onPick(v) }
+                items(entries, key = { it.key }) { e ->
+                    OcVersionCard(e, selected?.key == e.key) { onPick(e) }
                 }
             }
             if (selected != null) {
@@ -387,21 +441,26 @@ private fun OcVersions(
                         .border(BorderStroke(1.dp, OcPanelStroke), shape).padding(12.dp)
                 ) {
                     Image(
-                        painterResource(bannerFor(selected)), null, contentScale = ContentScale.Crop,
+                        painterResource(bannerFor(selected.mc)), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1.9f).clip(RoundedCornerShape(10.dp))
                     )
                     Text(
-                        selected.getVersionName(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        selected.installed?.getVersionName() ?: ("Minecraft " + selected.mc),
+                        color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp)
                     )
                     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OcChip(selected.loaderName()); OcChip(selected.mcName())
+                        OcChip(selected.installed?.loaderName() ?: "Not installed")
+                        OcChip(selected.mc)
                     }
-                    Text(selected.getVersionSummary(), color = OcMuted, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        selected.installed?.getVersionSummary() ?: "Tap Install to download this version.",
+                        color = OcMuted, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OcPrimaryButton("Launch", Modifier.weight(1f), onLaunch)
-                        OcGhostButton("View →", Modifier.weight(1f), onView)
+                        OcPrimaryButton(if (selected.installed != null) "Launch" else "Install", Modifier.weight(1f), onPrimary)
+                        if (selected.installed != null) OcGhostButton("View →", Modifier.weight(1f), onView)
                     }
                 }
             }
@@ -415,7 +474,7 @@ private fun OcVersions(
 private fun OcStats(versions: Int, username: String, current: Version?, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text("← Back to Home", color = OcText, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onBack))
-        Text("Stats", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+        Text("Stats", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             listOf(

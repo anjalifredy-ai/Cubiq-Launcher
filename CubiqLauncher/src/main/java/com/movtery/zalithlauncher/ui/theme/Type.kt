@@ -11,10 +11,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.movtery.zalithlauncher.R
 
-val MinecraftFontFamily = FontFamily(
-    Font(R.font.minecraft, FontWeight.Normal),
-    Font(R.font.minecraft, FontWeight.Bold)
-)
+/** Blanc Client uses a clean sans-serif everywhere; the old pixel font is no longer used. */
+val MinecraftFontFamily: FontFamily = FontFamily.SansSerif
 
 private val defaultTypography = Typography()
 
