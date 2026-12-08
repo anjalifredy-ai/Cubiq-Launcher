@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -94,6 +95,7 @@ fun OcResultGrid(
                         OcAssetCard(
                             title = mcmod.getMcmodTitle(title, context),
                             author = author,
+                            platformName = platform.displayName,
                             description = description,
                             iconUrl = iconUrl,
                             downloads = downloads,
@@ -119,6 +121,7 @@ fun OcResultGrid(
 private fun OcAssetCard(
     title: String,
     author: String?,
+    platformName: String,
     description: String,
     iconUrl: String?,
     downloads: Long,
@@ -132,11 +135,16 @@ private fun OcAssetCard(
             .border(BorderStroke(1.dp, OcPanelStroke), shape).clickable(onClick = onClick)
     ) {
         Box(
-            Modifier.fillMaxWidth().height(92.dp).background(
-                Brush.horizontalGradient(listOf(Color(0xFF1B2440), Color(0xFF26335E), Color(0xFF1B2440)))
-            ),
+            Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                .background(Color(0xFF1B2440)),
             contentAlignment = Alignment.Center
         ) {
+            AssetsIcon(
+                modifier = Modifier.blur(24.dp),
+                size = 150.dp,
+                iconUrl = iconUrl
+            )
+            Box(Modifier.fillMaxSize().background(Color(0x77000000)))
             AssetsIcon(
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                 size = 56.dp,
@@ -146,7 +154,7 @@ private fun OcAssetCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!author.isNullOrBlank()) {
-                Text("by $author", color = OcMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("by $author \u00b7 $platformName", color = OcMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(description, color = OcMuted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))

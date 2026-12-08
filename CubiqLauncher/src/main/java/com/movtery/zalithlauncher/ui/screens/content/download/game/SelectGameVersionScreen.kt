@@ -372,15 +372,15 @@ private fun VersionHeader(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF1E1E20))
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(com.movtery.zalithlauncher.ui.screens.content.OcPanel)
                     .border(
                         BorderStroke(
                             1.dp,
-                            if (versionFilter.id.isNotEmpty()) Color(0xFF55FF55) else Color(0xFF383838)
+                            if (versionFilter.id.isNotEmpty()) com.movtery.zalithlauncher.ui.screens.content.OcAccent else com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke
                         ),
-                        RoundedCornerShape(3.dp)
+                        RoundedCornerShape(12.dp)
                     )
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.CenterStart
@@ -392,7 +392,7 @@ private fun VersionHeader(
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
                         contentDescription = null,
-                        tint = if (versionFilter.id.isNotEmpty()) Color(0xFF55FF55) else Color(0xFF888888),
+                        tint = if (versionFilter.id.isNotEmpty()) com.movtery.zalithlauncher.ui.screens.content.OcAccent else com.movtery.zalithlauncher.ui.screens.content.OcMuted,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -400,7 +400,7 @@ private fun VersionHeader(
                         if (versionFilter.id.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.generic_search),
-                                color = Color(0xFF777777),
+                                color = com.movtery.zalithlauncher.ui.screens.content.OcMuted,
                                 fontFamily = com.movtery.zalithlauncher.ui.theme.MinecraftFontFamily,
                                 fontSize = 11.5.sp
                             )
@@ -415,7 +415,7 @@ private fun VersionHeader(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             ),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF55FF55)),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(com.movtery.zalithlauncher.ui.screens.content.OcAccent),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -428,10 +428,10 @@ private fun VersionHeader(
                     onRefreshClick()
                 },
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF1E1E20))
-                    .border(BorderStroke(1.dp, Color(0xFF383838)), RoundedCornerShape(3.dp))
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(com.movtery.zalithlauncher.ui.screens.content.OcPanel)
+                    .border(BorderStroke(1.dp, com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke), RoundedCornerShape(12.dp))
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_refresh),
@@ -442,10 +442,7 @@ private fun VersionHeader(
             }
         }
 
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF383838)
-        )
+        Spacer(Modifier.height(2.dp))
     }
 }
 
@@ -456,78 +453,26 @@ private fun VersionTypeItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val outerBorder = if (selected) Color(0xFF1B4E12) else Color(0xFF38383C)
-    val topHighlight = if (selected) {
-        if (isPressed) Color(0xFF194411) else Color(0xFF5AC636)
-    } else {
-        if (isPressed) Color(0xFF1E1E22) else Color(0xFF3E3E44)
-    }
-    val bottomShadow = if (selected) {
-        if (isPressed) Color(0xFF5AC636) else Color(0xFF194411)
-    } else {
-        if (isPressed) Color(0xFF3E3E44) else Color(0xFF141416)
-    }
-    val bgGradient = if (selected) {
-        if (isPressed) listOf(Color(0xFF286D19), Color(0xFF205814))
-        else listOf(Color(0xFF388E23), Color(0xFF2C741B))
-    } else {
-        if (isPressed) listOf(Color(0xFF1A1A1E), Color(0xFF161618))
-        else listOf(Color(0xFF2A2A2E), Color(0xFF202024))
-    }
-
     Box(
         modifier = modifier
-            .offset { IntOffset(0, if (isPressed) 2 else 0) }
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) com.movtery.zalithlauncher.ui.screens.content.OcAccent else com.movtery.zalithlauncher.ui.screens.content.OcPanel)
             .border(
-                BorderStroke(1.dp, outerBorder),
-                RoundedCornerShape(3.dp)
+                BorderStroke(
+                    1.dp,
+                    if (selected) com.movtery.zalithlauncher.ui.screens.content.OcAccent else com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke
+                ),
+                RoundedCornerShape(50)
             )
-            .background(Brush.verticalGradient(bgGradient))
-            .drawWithContent {
-                drawContent()
-                val highlightThick = 2.dp.toPx()
-                val shadowThick = 2.5.dp.toPx()
-                // Top highlight
-                drawRect(
-                    color = topHighlight,
-                    topLeft = Offset(0.5f, 0.5f),
-                    size = Size(size.width - 1f, highlightThick)
-                )
-                // Bottom shadow
-                drawRect(
-                    color = bottomShadow,
-                    topLeft = Offset(0.5f, size.height - shadowThick),
-                    size = Size(size.width - 1f, shadowThick)
-                )
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    com.movtery.zalithlauncher.ui.sound.MinecraftSoundHelper.playClickSound()
-                    onClick()
-                }
-            )
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (selected) Color.White else Color(0xFFCCCCCC),
-            fontFamily = com.movtery.zalithlauncher.ui.theme.MinecraftFontFamily,
-            fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            style = TextStyle(
-                shadow = Shadow(
-                    color = if (selected) Color(0xFF0F2B0A) else Color.Black,
-                    offset = Offset(1.5f, 1.5f),
-                    blurRadius = 0f
-                )
-            )
+            color = if (selected) Color.White else com.movtery.zalithlauncher.ui.screens.content.OcText,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
     }
 }
@@ -573,9 +518,9 @@ private fun VersionItemLayout(
     version: MinecraftVersion,
     onClick: () -> Unit = {},
     onAccessWiki: (String) -> Unit = {},
-    shape: Shape = RoundedCornerShape(3.dp),
+    shape: Shape = RoundedCornerShape(12.dp),
     influencedByBackground: Boolean = true,
-    color: Color = Color(0xFF1A1A1C),
+    color: Color = com.movtery.zalithlauncher.ui.screens.content.OcPanel,
     contentColor: Color = Color.White,
     blur: Int = AllSettings.backgroundBlur.state,
 ) {
@@ -592,7 +537,7 @@ private fun VersionItemLayout(
         shape = shape,
         color = color,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, Color(0xFF333333))
+        border = BorderStroke(1.dp, com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke)
     ) {
         Row(
             modifier = Modifier

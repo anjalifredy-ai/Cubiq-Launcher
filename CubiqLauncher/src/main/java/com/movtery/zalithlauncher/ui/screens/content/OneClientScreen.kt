@@ -70,6 +70,7 @@ import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersions
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
+import com.movtery.zalithlauncher.ui.screens.addIfEmpty
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 
 internal val OcBg = Color(0xFF0B1020)
@@ -175,10 +176,15 @@ fun OneClientScreen(
             picked = e.key
             e.installed?.let { VersionsManager.saveVersion(it) }
         }
+        val create: (String?) -> Unit = { mc ->
+            val g = backStackViewModel.downloadGameScreen
+            g.backStack.addIfEmpty(NormalNavKey.DownloadGame.SelectGameVersion)
+            if (mc != null) g.navigateTo(NormalNavKey.DownloadGame.Addons(mc))
+            backStackViewModel.navigateToDownload(g)
+        }
         val primary: () -> Unit = {
             val inst = selected?.installed
-            if (inst != null) onLaunchGame(inst)
-            else backStackViewModel.navigateToDownload(backStackViewModel.downloadGameScreen)
+            if (inst != null) onLaunchGame(inst) else create(selected?.mc)
         }
 
         OcScaled {
@@ -235,6 +241,7 @@ fun OneClientScreen(
                                 entries = entries,
                                 onPick = pick,
                                 onPrimary = primary,
+                                onCreate = { create(null) },
                                 onView = { selected?.installed?.let(navigateToVersions) },
                                 onBack = { tab = OcTab.HOME }
                             )
@@ -384,7 +391,7 @@ private fun OcHome(
         )
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OcPrimaryButton(if (selected?.installed != null) "Launch" else "Install", onClick = onPrimary)
+            OcPrimaryButton(if (selected?.installed != null) "Launch" else "Create instance", onClick = onPrimary)
             if (selected?.installed != null) OcRoundButton("☰", onTune)
         }
         Spacer(Modifier.height(22.dp))
@@ -416,12 +423,20 @@ private fun OcVersions(
     entries: List<OcEntry>,
     onPick: (OcEntry) -> Unit,
     onPrimary: () -> Unit,
+    onCreate: () -> Unit,
     onView: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Text("← Back to Home", color = OcText, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onBack))
-        Text("Versions", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Versions", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            OcGhostButton("\uFF0B New instance", onClick = onCreate)
+        }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxSize().padding(bottom = 22.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             LazyVerticalGrid(
@@ -454,12 +469,12 @@ private fun OcVersions(
                         OcChip(selected.mc)
                     }
                     Text(
-                        selected.installed?.getVersionSummary() ?: "Tap Install to download this version.",
+                        selected.installed?.getVersionSummary() ?: "Create an instance to download and play this version.",
                         color = OcMuted, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OcPrimaryButton(if (selected.installed != null) "Launch" else "Install", Modifier.weight(1f), onPrimary)
+                        OcPrimaryButton(if (selected.installed != null) "Launch" else "Create instance", Modifier.weight(1f), onPrimary)
                         if (selected.installed != null) OcGhostButton("View →", Modifier.weight(1f), onView)
                     }
                 }
