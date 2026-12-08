@@ -176,6 +176,14 @@ androidComponents {
                             }
                         }
 
+                        //调试包（CI 测试用）去掉 jre-8 / jre-25，显著缩小 APK 体积
+                        if (variant.buildType == "debug") {
+                            listOf("jre-8", "jre-25").forEach { v ->
+                                val d = File(assetsDir, "runtimes/$v")
+                                if (d.isDirectory) logger.lifecycle("[$tag] debug slim, delete $v: ${d.deleteRecursively()}")
+                            }
+                        }
+
                         val lwjglVersions = file("libs").listFiles { f ->
                             f.name.matches(Regex("lwjgl-\\d+\\.\\d+\\.\\d+-natives-release\\.aar"))
                         }
