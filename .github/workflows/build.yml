@@ -30,6 +30,8 @@ jobs:
   build:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     strategy:
       matrix:
         arch: ["arm64"]
@@ -86,3 +88,17 @@ jobs:
         with:
           name: debug apk (${{ matrix.arch }})
           path: CubiqLauncher/build/outputs/apk/debug/*.apk
+
+      - name: Publish direct APK link (latest Blanc build)
+        if: (inputs.variant || github.event.inputs.variant) == 'Debug' && matrix.arch == 'arm64'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls CubiqLauncher/build/outputs/apk/debug/*.apk | head -n1)
+          cp "$APK" Blanc-Client.apk
+          gh release delete blanc-latest --yes --cleanup-tag || true
+          gh release create blanc-latest Blanc-Client.apk --prerelease \
+            --title "Blanc Client latest build" \
+            --notes "Direct APK from branch ${{ github.ref_name }} (${{ github.sha }})" \
+            --target ${{ github.sha }}
