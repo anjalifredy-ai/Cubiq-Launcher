@@ -2,7 +2,9 @@ package dev.blanc.mod;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.OptionsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.options.SkinCustomizationScreen;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -51,8 +53,17 @@ public class BlancTitleScreen extends Screen {
 
     @Override
     protected void init() {
+        // Center nav: Skins, Servers (working shortcuts)
+        addRenderableWidget(new BlancButton(width / 2 + 40, 10, 60, 20, Component.literal("Skins"), 0x00000000, 0x551F2A55,
+                b -> minecraft.setScreen(new SkinCustomizationScreen(this, minecraft.options))));
+        addRenderableWidget(new BlancButton(width / 2 + 104, 10, 64, 20, Component.literal("Servers"), 0x00000000, 0x551F2A55,
+                b -> minecraft.setScreen(new JoinMultiplayerScreen(this))));
         // Top-right: Options, Java UI, Quit
-        int rx = width - 12;
+        int rx = width - 12 - 110;
+        addRenderableWidget(new BlancButton(width - 12 - 20, 10, 20, 20, Component.literal("X"), 0x99131A2C, 0xCC3A1020,
+                b -> minecraft.stop()));
+        addRenderableWidget(new BlancButton(width - 12 - 20 - 24, 10, 20, 20, Component.literal("[]"), 0x99131A2C, 0xCC1F2A55,
+                b -> minecraft.getWindow().toggleFullScreen()));
         addRenderableWidget(new BlancButton(rx - 54, 10, 54, 20, Component.literal("Quit"), 0x99131A2C, 0xCC3A1020,
                 b -> minecraft.stop()));
         addRenderableWidget(new BlancButton(rx - 54 - 6 - 90, 10, 90, 20, Component.literal("Java UI"), 0x99131A2C, 0xCC1F2A55,
@@ -91,6 +102,16 @@ public class BlancTitleScreen extends Screen {
         pose.popPose();
         g.drawCenteredString(font, "Play", width / 2, 16, 0xFFFFFFFF);
         g.fill(width / 2 - 12, 28, width / 2 + 12, 30, ACCENT);
+
+        // Bottom-left player badge
+        try {
+            var skin = minecraft.getSkinManager().getInsecureSkin(minecraft.getUser().getGameProfile());
+            g.fill(16, height - 56, 150, height - 22, PANEL);
+            PlayerFaceRenderer.draw(g, skin.texture(), 22, height - 52, 26);
+            g.drawString(font, minecraft.getUser().getName(), 56, height - 50, 0xFFFFFFFF, true);
+            g.drawString(font, "You", 56, height - 38, MUTED, false);
+        } catch (Throwable ignored) {
+        }
 
         // Play card
         int cw = 220, ch = 150;
