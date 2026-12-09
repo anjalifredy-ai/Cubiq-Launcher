@@ -29,6 +29,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -170,9 +171,7 @@ fun MainScreen(
     val isBackgroundValid = LocalBackgroundViewModel.current?.isValid == true
     val launcherBackgroundOpacity = AllSettings.launcherBackgroundOpacity.state.toFloat() / 100f
 
-    val backgroundColor = if (isBackgroundValid) {
-        backgroundColor().copy(alpha = launcherBackgroundOpacity)
-    } else backgroundColor()
+    val backgroundColor = com.movtery.zalithlauncher.ui.screens.content.OcBg
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -192,45 +191,31 @@ fun MainScreen(
                     mainScreenKey !is NormalNavKey.Multiplayer
 
             if (shouldShowTopBar) {
-                TopBar(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp),
-                    mainScreenKey = mainScreenKey,
-                    inLauncherScreen = inLauncherScreen,
-                    taskRunning = tasks.isEmpty(),
-                    isTasksExpanded = isTaskMenuExpanded,
-                    contentColor = onBackgroundColor(),
-                    onScreenBack = {
-                        screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
-                    },
-                    toMainScreen = toMainScreen,
-                    toSettingsScreen = {
-                        screenBackStackModel.mainScreen.removeAndNavigateTo(
-                            removes = screenBackStackModel.clearBeforeNavKeys,
-                            screenKey = screenBackStackModel.settingsScreen
+                com.movtery.zalithlauncher.ui.screens.content.OcScaled {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(com.movtery.zalithlauncher.ui.screens.content.OcBg)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(com.movtery.zalithlauncher.ui.screens.content.OcPanel)
+                                .border(BorderStroke(1.dp, com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke), RoundedCornerShape(50))
+                                .clickable { toMainScreen() }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text("\u2190 Back to Home", color = com.movtery.zalithlauncher.ui.screens.content.OcText, fontSize = 15.sp)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            if (mainScreenKey is NormalNavKey.AccountManager) "Accounts" else "Blanc Client",
+                            color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold
                         )
-                    },
-                    toDownloadScreen = {
-                        screenBackStackModel.navigateToDownload()
-                    },
-                    toMultiplayerScreen = {
-                        screenBackStackModel.mainScreen.removeAndNavigateTo(
-                            removes = screenBackStackModel.clearBeforeNavKeys,
-                            screenKey = NormalNavKey.Multiplayer
-                        )
-                    },
-                    openFileManager = {
-                        eventViewModel.sendEvent(
-                            EventViewModel.Event.OpenFileManager(
-                                rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
-                            )
-                        )
-                    },
-                    changeExpandedState = {
-                        changeTasksExpandedState()
-                    },
-                )
+                    }
+                }
             }
 
             Box(

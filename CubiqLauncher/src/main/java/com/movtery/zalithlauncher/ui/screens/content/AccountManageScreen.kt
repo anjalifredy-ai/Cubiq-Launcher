@@ -18,6 +18,11 @@
 
 package com.movtery.zalithlauncher.ui.screens.content
 
+import androidx.compose.foundation.background as ocBackground
+import androidx.compose.foundation.border as ocBorder
+import androidx.compose.foundation.clickable as ocClickable
+import androidx.compose.foundation.shape.RoundedCornerShape as OcRounded
+import androidx.compose.ui.unit.sp as ocSp
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +42,14 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import com.movtery.zalithlauncher.ui.screens.content.OcAccent
+import com.movtery.zalithlauncher.ui.screens.content.OcBg
+import com.movtery.zalithlauncher.ui.screens.content.OcMuted
+import com.movtery.zalithlauncher.ui.screens.content.OcPanel
+import com.movtery.zalithlauncher.ui.screens.content.OcPanelStroke
+import com.movtery.zalithlauncher.ui.screens.content.OcScaled
+import com.movtery.zalithlauncher.ui.screens.content.OcText
 import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -226,8 +239,9 @@ private fun AccountManageContent(
     operationUiState: AccountManageViewModel.OperationUiState,
     actions: AccountActions,
 ) {
+    OcScaled {
     Row(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().ocBackground(OcBg)
     ) {
         ActionsLayout(
             isVisible = isVisible,
@@ -255,6 +269,7 @@ private fun AccountManageContent(
             accountCapes = profileUiState.accountCapeOpMap,
             actions = actions
         )
+    }
     }
 
     LoginMenuOperation(loginUiState.menuOp, actions, profileUiState.authServers)
@@ -301,20 +316,38 @@ private fun ActionsLayout(
             modelType = currentAccount?.skinModelType
         )
 
-        //添加账号
-        ScalingActionButton(
+        Spacer(Modifier.height(10.dp))
+        //离线账号（直接创建）
+        Box(
             modifier = Modifier
-                .fillMaxWidth(),
-            onClick = {
-                if (isOffline) {
-                    //非正版状态下，只允许创建微软账号
-                    actions.onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.Tip))
-                } else {
-                    actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
-                }
-            }
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(OcRounded(14.dp))
+                .ocBackground(OcAccent)
+                .ocClickable { actions.onIntent(AccountManageIntent.UpdateLocalLoginOp(LocalLoginOperation.Edit)) },
+            contentAlignment = Alignment.Center
         ) {
-            MarqueeText(text = stringResource(R.string.account_add_new_account))
+            Text("Create offline account", color = Color.White, fontSize = 15.ocSp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(8.dp))
+        //添加账号（其他方式）
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(OcRounded(14.dp))
+                .ocBackground(OcPanel)
+                .ocBorder(androidx.compose.foundation.BorderStroke(1.dp, OcPanelStroke), OcRounded(14.dp))
+                .ocClickable {
+                    if (isOffline) {
+                        actions.onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.Tip))
+                    } else {
+                        actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("More login options", color = OcText, fontSize = 14.ocSp)
         }
     }
 }
@@ -650,9 +683,12 @@ private fun AccountsLayout(
         actions = actions
     )
 
-    BackgroundCard(
-        modifier = modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
-        shape = MaterialTheme.shapes.extraLarge
+    Box(
+        modifier = modifier
+            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+            .clip(OcRounded(20.dp))
+            .ocBackground(OcPanel)
+            .ocBorder(androidx.compose.foundation.BorderStroke(1.dp, OcPanelStroke), OcRounded(20.dp))
     ) {
         if (accounts.isNotEmpty()) {
             val scrollState = rememberLazyListState()
@@ -707,9 +743,12 @@ private fun AccountsLayout(
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
-                ScalingLabel(
+                Text(
                     modifier = Modifier.align(Alignment.Center),
-                    text = stringResource(R.string.account_no_account)
+                    text = "No accounts yet.\nTap \"Create offline account\" to start playing.",
+                    color = OcMuted,
+                    fontSize = 16.ocSp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
         }
