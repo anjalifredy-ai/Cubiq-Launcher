@@ -86,7 +86,10 @@ public class BlancTitleScreen extends Screen {
                 b -> minecraft.setScreen(multiplayer ? new JoinMultiplayerScreen(this) : new SelectWorldScreen(this))));
         addRenderableWidget(new BlancButton(cx + 12, cy + ch - 28, cw - 24, 18, Component.literal(multiplayer ? "Add / edit servers" : "Create new world"),
                 0xFF1A2238, 0xFF26315A,
-                b -> minecraft.setScreen(multiplayer ? new JoinMultiplayerScreen(this) : CreateWorldScreen.openFresh(minecraft, this))));
+                b -> {
+                    if (multiplayer) minecraft.setScreen(new JoinMultiplayerScreen(this));
+                    else CreateWorldScreen.openFresh(minecraft, this);
+                }));
     }
 
     @Override
@@ -105,7 +108,7 @@ public class BlancTitleScreen extends Screen {
 
         // Bottom-left player badge
         try {
-            var skin = minecraft.getSkinManager().getInsecureSkin(minecraft.getUser().getGameProfile());
+            var skin = minecraft.getSkinManager().getInsecureSkin(new com.mojang.authlib.GameProfile(minecraft.getUser().getProfileId(), minecraft.getUser().getName()));
             g.fill(16, height - 56, 150, height - 22, PANEL);
             PlayerFaceRenderer.draw(g, skin.texture(), 22, height - 52, 26);
             g.drawString(font, minecraft.getUser().getName(), 56, height - 50, 0xFFFFFFFF, true);
