@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "blanc",
+  "version": "${version}",
+  "name": "Blanc Client",
+  "description": "Blanc Client in-game menu (OneClient-style title screen).",
+  "authors": ["Blanc"],
+  "environment": "client",
+  "entrypoints": { "client": ["dev.blanc.mod.BlancMod"] },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "~1.21", "fabric-api": "*" }
+}

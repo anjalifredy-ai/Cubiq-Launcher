@@ -1,0 +1,37 @@
+name: Blanc Mod
+
+on:
+  push:
+    paths:
+      - 'blanc-mod/**'
+      - '.github/workflows/blanc-mod.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.10.2'
+      - name: Build mod
+        working-directory: blanc-mod
+        run: gradle build --no-daemon
+      - name: Publish jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls blanc-mod/build/libs/blanc-mod-*.jar | grep -v sources | head -n1)
+          cp "$JAR" blanc-mod.jar
+          gh release delete blanc-mod-latest --yes --cleanup-tag || true
+          gh release create blanc-mod-latest blanc-mod.jar --prerelease \
+            --title "Blanc mod (1.21.1)" --notes "Blanc Client in-game menu mod, Fabric 1.21.1" \
+            --target ${{ github.sha }}
